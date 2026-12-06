@@ -1,0 +1,12 @@
+measure,method,value
+index_build_s,-,1.652
+index_cache_load_s,-,0.13
+query_ms_mean_cold,custom,2.7
+query_ms_max_cold,custom,5.78
+query_ms_mean_cached,custom,0.335
+query_ms_mean_cold,bm25,1.96
+query_ms_max_cold,bm25,3.41
+query_ms_mean_cached,bm25,0.359
+query_ms_mean_cold,tfidf,3.89
+query_ms_max_cold,tfidf,17.33
+query_ms_mean_cached,tfidf,0.191

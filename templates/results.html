@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block page_title %}{{ page_title }}{% endblock %}
+{% block content %}
+    {% set query = resp.query %}{% set open_advanced = opts.active_filters() or opts.method != 'custom' or opts.sort != 'relevance' %}
+    {% include "_search_form.html" %}
+
+    <div class="result-meta">
+        {% if resp.mode == 'empty' %}
+            <strong>No results</strong> for “{{ resp.query }}”.
+        {% else %}
+            <strong>{{ "{:,}".format(resp.total) }}</strong> results
+            {% if opts.dedup and resp.total_before_filters != resp.total %}<span class="muted">({{ "{:,}".format(resp.total_before_filters) }} matching products before filters / grouping)</span>{% endif %}
+            · {{ "%.1f"|format(resp.elapsed_ms) }} ms{% if resp.from_cache %} (cached){% endif %}
+            · ranked by <em>{{ methods.get(resp.method, resp.method) }}</em>
+        {% endif %}
+        <div class="small muted">Query terms after pre-processing:
+            {% for t in resp.terms %}<code>{{ t }}</code> {% endfor %}
+            {% for k, v in resp.constraints.items() %}<span class="badge badge-info">{{ k.replace('_', ' ') }}: {{ v|int if k != 'min_rating' else v }}</span> {% endfor %}
+        </div>
+    </div>
+
+    {% if resp.mode == 'partial' %}
+        <div class="alert alert-warning">No product contains <strong>all</strong> the words of your query.
+            Showing products that contain {{ resp.matched_terms }} of {{ resp.terms|length }} terms.
+            {% if resp.missing_terms %}Not found in the catalogue: {% for t in resp.missing_terms %}<code>{{ t }}</code> {% endfor %}{% endif %}
+        </div>
+    {% elif resp.mode == 'empty' %}
+        <div class="alert alert-secondary">Check the spelling, use fewer words or remove some filters.
+            {% if resp.missing_terms %}Not found in the catalogue: {% for t in resp.missing_terms %}<code>{{ t }}</code> {% endfor %}{% endif %}</div>
+    {% endif %}
+
+    {% if resp.page == 1 %}
+    <div class="rag-box" id="rag-box">
+        <div class="rag-title">✨ AI summary of the results <span class="muted small" id="rag-meta"></span></div>
+        <div id="rag-content"><div class="spinner"></div> Generating summary…</div>
+    </div>
+    {% endif %}
+
+    {% for item in resp.results %}
+        <div class="result-card {{ 'oos' if item.out_of_stock }}">
+            <div class="rank">{{ item.ranking }}</div>
+            {% if item.image %}<img class="thumb" src="{{ item.image }}" alt="" loading="lazy" onerror="this.style.display='none'">{% endif %}
+            <div class="result-body">
+                <a class="doc-title" href="{{ item.url }}">{{ item.title_html|safe }}</a>
+                <div class="small muted">{{ item.brand or 'No brand' }} · {{ item.sub_category or '' }}{% if item.seller %} · sold by {{ item.seller }}{% endif %}
+                    {% if item.n_variants > 1 %}· <span class="badge badge-light">+{{ item.n_variants - 1 }} similar variants</span>{% endif %}</div>
+                <div class="price-row">
+                    {% if item.selling_price is not none %}<span class="price">Rs {{ "{:,.0f}".format(item.selling_price) }}</span>{% endif %}
+                    {% if item.actual_price and item.selling_price and item.actual_price > item.selling_price %}<span class="mrp">Rs {{ "{:,.0f}".format(item.actual_price) }}</span>{% endif %}
+                    {% if item.discount %}<span class="discount">{{ item.discount|int }}% off</span>{% endif %}
+                    {% if item.average_rating is not none %}<span class="rating">{{ "%.1f"|format(item.average_rating) }} ★</span>{% else %}<span class="muted small">no rating</span>{% endif %}
+                    {% if item.out_of_stock %}<span class="badge badge-danger">Out of stock</span>{% else %}<span class="badge badge-success">In stock</span>{% endif %}
+                </div>
+                {% if item.snippet_html %}<div class="doc-desc">{{ item.snippet_html|safe }}</div>{% endif %}
+                <div class="small links"><a href="{{ item.url }}">Details</a> · <a href="{{ item.external_url }}" target="_blank" rel="noopener">View on shop ↗</a>
+                    <span class="muted">· score {{ item.score }} · pid {{ item.pid }}</span></div>
+            </div>
+        </div>
+    {% endfor %}
+
+    {% if resp.n_pages > 1 %}
+        <nav class="pager">
+            {% set base = args.to_dict() %}
+            {% if resp.page > 1 %}{% set _ = base.update({'page': resp.page - 1, 'sid': search_id}) %}<a class="btn btn-outline-secondary btn-sm" href="/search?{{ base|urlencode }}">← Previous</a>{% endif %}
+            <span>Page {{ resp.page }} of {{ resp.n_pages }}</span>
+            {% if resp.page < resp.n_pages %}{% set _ = base.update({'page': resp.page + 1, 'sid': search_id}) %}<a class="btn btn-outline-secondary btn-sm" href="/search?{{ base|urlencode }}">Next →</a>{% endif %}
+        </nav>
+    {% endif %}
+{% endblock %}
+{% block scripts %}
+{% if resp.page == 1 %}
+<script>
+  // The LLM call takes ~1-3 s: the results are shown at once and the summary is loaded afterwards.
+  fetch("/rag?search_id={{ search_id }}").then(r => r.json()).then(d => {
+    document.getElementById("rag-content").innerHTML = d.html || "<em>No summary.</em>";
+    const labels = {llm: "generated by the LLM", fallback: "automatic summary (LLM not available)",
+                    no_results: "no products to summarise", invalid_pids: "LLM answer rejected (cited unknown products)",
+                    no_citation: "LLM answer rejected (cited no product)"};
+    document.getElementById("rag-meta").textContent = "· " + (labels[d.outcome] || d.outcome) + (d.latency_ms ? " · " + d.latency_ms + " ms" : "");
+  }).catch(() => { document.getElementById("rag-content").textContent = "Summary not available."; });
+</script>
+{% endif %}
+{% endblock %}

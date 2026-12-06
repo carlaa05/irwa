@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block page_title %}{{ page_title }}{% endblock %}
+{% block content %}
+    <div class="crumbs small">
+        {% if back_url %}<a href="{{ back_url }}">← Back to results{% if query %} for “{{ query }}”{% endif %}</a>{% else %}<a href="/">← New search</a>{% endif %}
+        {% if rank %}<span class="muted"> · you opened result #{{ rank }}</span>{% endif %}
+    </div>
+    <div class="detail">
+        <div class="gallery">
+            {% for img in (doc.images or [])[:4] %}
+                <img src="{{ img|replace('/128/128/', '/416/416/') }}" alt="product image" loading="lazy" onerror="this.style.display='none'">
+            {% endfor %}
+        </div>
+        <div class="detail-main">
+            <h2>{{ doc.title }}</h2>
+            <div class="muted">{{ doc.brand or 'No brand' }} · {{ doc.category or '' }} › {{ doc.sub_category or '' }}</div>
+            <div class="price-row big">
+                {% if doc.selling_price is not none %}<span class="price">Rs {{ "{:,.0f}".format(doc.selling_price) }}</span>{% endif %}
+                {% if doc.actual_price and doc.selling_price and doc.actual_price > doc.selling_price %}<span class="mrp">Rs {{ "{:,.0f}".format(doc.actual_price) }}</span>{% endif %}
+                {% if doc.discount %}<span class="discount">{{ doc.discount|int }}% off</span>{% endif %}
+            </div>
+            <div class="price-row">
+                {% if doc.average_rating is not none %}<span class="rating">{{ "%.1f"|format(doc.average_rating) }} ★</span>{% else %}<span class="muted">No rating yet</span>{% endif %}
+                {% if doc.out_of_stock %}<span class="badge badge-danger">Out of stock</span>{% else %}<span class="badge badge-success">In stock</span>{% endif %}
+            </div>
+            <p class="mt-3">{{ doc.description or 'No description available.' }}</p>
+            {% if doc.url %}<a class="btn btn-primary" href="/go?pid={{ doc.pid }}&search_id={{ search_id or '' }}&rank={{ rank or '' }}" target="_blank" rel="noopener">View on the original shop ↗</a>{% endif %}
+        </div>
+    </div>
+
+    <h5 class="mt-4">Product details</h5>
+    <table class="table table-sm table-striped details-table">
+        <tbody>
+        {% for k, v in (doc.product_details or {}).items() %}
+            <tr><th>{{ k }}</th><td>{{ v }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+
+    <h5 class="mt-4">All fields</h5>
+    <table class="table table-sm details-table">
+        <tbody>
+        <tr><th>pid</th><td><code>{{ doc.pid }}</code></td></tr>
+        <tr><th>title</th><td>{{ doc.title }}</td></tr>
+        <tr><th>brand</th><td>{{ doc.brand or '-' }}</td></tr>
+        <tr><th>category</th><td>{{ doc.category or '-' }}</td></tr>
+        <tr><th>sub_category</th><td>{{ doc.sub_category or '-' }}</td></tr>
+        <tr><th>seller</th><td>{{ doc.seller or '-' }}</td></tr>
+        <tr><th>selling_price</th><td>{{ doc.selling_price if doc.selling_price is not none else '-' }}</td></tr>
+        <tr><th>actual_price</th><td>{{ doc.actual_price if doc.actual_price is not none else '-' }}</td></tr>
+        <tr><th>discount</th><td>{{ (doc.discount|string + ' %') if doc.discount is not none else '-' }}</td></tr>
+        <tr><th>average_rating</th><td>{{ doc.average_rating if doc.average_rating is not none else '-' }}</td></tr>
+        <tr><th>out_of_stock</th><td>{{ doc.out_of_stock }}</td></tr>
+        <tr><th>crawled_at</th><td>{{ doc.crawled_at|crawl_date }}</td></tr>
+        <tr><th>url</th><td class="url-cell"><a href="/go?pid={{ doc.pid }}&search_id={{ search_id or '' }}" target="_blank" rel="noopener">{{ doc.url }}</a></td></tr>
+        </tbody>
+    </table>
+
+    {% if similar %}
+        <h5 class="mt-4">Similar products</h5>
+        <div class="similar">
+            {% for s in similar %}
+                <a class="similar-card" href="/doc_details?pid={{ s.pid }}&search_id={{ search_id or '' }}&src=similar">
+                    {% if s.images %}<img src="{{ s.images[0] }}" alt="" loading="lazy" onerror="this.style.display='none'">{% endif %}
+                    <div>{{ s.title }}</div>
+                    <div class="small">{% if s.selling_price is not none %}Rs {{ "{:,.0f}".format(s.selling_price) }}{% endif %}
+                        {% if s.average_rating is not none %} · {{ s.average_rating }} ★{% endif %}</div>
+                </a>
+            {% endfor %}
+        </div>
+    {% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+  // Dwell time: time spent on this page after clicking a result. It is sent when the user
+  // leaves the page (back to results, new tab, close) with sendBeacon, which survives unload.
+  (function () {
+    const start = performance.now();
+    let sent = false;
+    function send() {
+      if (sent) return; sent = true;
+      const body = new Blob([JSON.stringify({click_id: "{{ click_id }}", ms: Math.round(performance.now() - start)})],
+                            {type: "application/json"});
+      navigator.sendBeacon("/track/dwell", body);
+    }
+    window.addEventListener("pagehide", send);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") send(); });
+  })();
+</script>
+{% endblock %}

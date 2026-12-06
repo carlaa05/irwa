@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    {# Using Bootstrap v4.6.1 #}
+    <link rel="stylesheet" href="{{ url_for('static',filename='styles/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static',filename='styles/custom.css') }}">
+    <title>{% block page_title %}{% endblock %} - IRWA Search Engine</title>
+    {% block header %}{% endblock %}
+</head>
+<body>
+<nav class="topbar">
+    <div class="container topbar-inner">
+        <a class="brand" href="/">
+            <img src="{{ url_for('static', filename='logo.png') }}" height="34" alt="UPF logo"/>
+            <span>IRWA Fashion Search</span>
+        </a>
+        <div class="nav-links">
+            <a href="/" class="{{ 'active' if request.endpoint == 'index' }}">Search</a>
+            <a href="/dashboard" class="{{ 'active' if request.endpoint == 'dashboard' }}">Dashboard</a>
+            <a href="/stats" class="{{ 'active' if request.endpoint == 'stats' }}">Stats</a>
+            <a href="/rag_compare" class="{{ 'active' if request.endpoint == 'rag_compare' }}">RAG compare</a>
+        </div>
+    </div>
+</nav>
+<div class="container {% block container_class %}{% endblock %}">
+    <div class='content'>
+        {% block content %}base{% endblock %}
+    </div>
+</div>
+<footer class="footer centered">Information Retrieval and Web Analytics · UPF 2026 ·
+    Carla Royo, Ingrid Sigró</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block page_title %}{{ page_title }}{% endblock %}
+{% block container_class %}wide{% endblock %}
+{% block header %}
+    <!-- Charts.js https://www.chartjs.org/docs/latest/ -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.6.2/chart.min.js"
+            integrity="sha512-tMabqarPtykgDtdtSqCL3uLVM0gS1ZkUAVhRFu1vSEFgvB73niFQWJuvviDyBGBH22Lcau4rHB5p2K2T0Xvr6Q=="
+            crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+{% endblock %}
+{% block content %}
+    {% set k = d.kpis %}
+    <div class="dash-head">
+        <h2>Web analytics dashboard</h2>
+        <div class="small"><a href="/analytics/export">Download all tables (JSON)</a> · <a href="/stats">Clicked documents</a></div>
+    </div>
+    {% if k.queries == 0 %}<div class="alert alert-info">No searches yet. Use the search engine and come back: every chart is computed live from the analytics tables.</div>{% endif %}
+
+    <h4 class="section">1. Key indicators</h4>
+    <div class="kpi-grid">
+        <div class="kpi"><div class="v">{{ k.visitors }}</div><div class="l">Visitors<br><span>{{ k.returning_visitors }} returning</span></div></div>
+        <div class="kpi"><div class="v">{{ k.sessions }}</div><div class="l">Physical sessions<br><span>{{ k.avg_session_min }} min average</span></div></div>
+        <div class="kpi"><div class="v">{{ k.queries }}</div><div class="l">Queries<br><span>{{ k.queries_per_session }} per session</span></div></div>
+        <div class="kpi"><div class="v">{{ k.missions }}</div><div class="l">Missions<br><span>{{ k.queries_per_mission }} queries per mission</span></div></div>
+        <div class="kpi"><div class="v">{{ k.clicks }}</div><div class="l">Clicks<br><span>{{ k.clicks_per_query }} per query</span></div></div>
+        <div class="kpi"><div class="v">{{ k.ctr }}%</div><div class="l">Click-through rate<br><span>queries with ≥ 1 click</span></div></div>
+        <div class="kpi"><div class="v">{{ k.mrr }}</div><div class="l">MRR of clicks<br><span>avg clicked rank {{ k.avg_click_rank }}</span></div></div>
+        <div class="kpi"><div class="v">{{ k.avg_dwell }} s</div><div class="l">Average dwell time<br><span>median {{ k.median_dwell }} s</span></div></div>
+        <div class="kpi"><div class="v">{{ k.zero_result_rate }}%</div><div class="l">Zero-result queries<br><span>{{ k.partial_rate }}% partial match</span></div></div>
+        <div class="kpi"><div class="v">{{ k.reformulation_rate }}%</div><div class="l">Reformulations<br><span>query continues a mission</span></div></div>
+        <div class="kpi"><div class="v">{{ k.avg_terms }}</div><div class="l">Terms per query<br><span>after pre-processing</span></div></div>
+        <div class="kpi"><div class="v">{{ k.avg_search_ms }} ms</div><div class="l">Search latency<br><span>RAG: {{ k.avg_rag_ms }} ms</span></div></div>
+        <div class="kpi"><div class="v">{{ k.requests }}</div><div class="l">HTTP requests</div></div>
+    </div>
+    <p class="explain"><b>How to read it.</b> The click-through rate (CTR) is the share of queries after which the user opened at least one result; together with the
+        mean reciprocal rank (MRR) of the first click it is an <i>online</i> measure of ranking quality (1 = the first result is always the one clicked).
+        Dwell time is the time spent on a product page before returning: very short visits (&lt; 5 s) usually mean the result was not relevant.
+        Zero-result and partial-match rates show how often the strict AND semantics leave the user without an exact answer.</p>
+
+    <h4 class="section">2. Traffic</h4>
+    <div class="chart-grid">
+        <div class="chart-card"><h6>Queries and clicks per hour of the day</h6><canvas id="cHour"></canvas>
+            <p class="explain">When the search engine is used. Clicks that follow the queries in the same hours indicate useful results.</p></div>
+        <div class="chart-card"><h6>Requests and queries per day</h6><canvas id="cDay"></canvas>
+            <p class="explain">Daily activity: all HTTP requests (pages, clicks, summaries) against searches submitted.</p></div>
+    </div>
+
+    <h4 class="section">3. Queries</h4>
+    <div class="chart-grid">
+        <div class="chart-card"><h6>Top queries</h6><canvas id="cTopQ"></canvas>
+            <p class="explain">Most frequent queries (lower-cased). They show the main information needs of the users.</p></div>
+        <div class="chart-card"><h6>Most frequent query words</h6><canvas id="cTopW"></canvas>
+            <p class="explain">Words of the queries after removing stop words: product types, genders and colours that the catalogue must cover well.</p></div>
+        <div class="chart-card"><h6>Query length (terms)</h6><canvas id="cQlen"></canvas>
+            <p class="explain">Number of terms after pre-processing. With AND semantics long queries are more likely to return no exact match.</p></div>
+        <div class="chart-card"><h6>Result type of the queries</h6><canvas id="cMode"></canvas>
+            <p class="explain"><i>and</i>: all words matched; <i>partial</i>: no product had every word, the fallback was used; <i>empty</i>: nothing found.</p></div>
+    </div>
+    {% if d.zero_queries %}
+    <div class="table-card"><h6>Queries without an exact match (to improve the catalogue / synonyms)</h6>
+        <table class="table table-sm"><thead><tr><th>Query</th><th>Times</th></tr></thead><tbody>
+        {% for q, n in d.zero_queries %}<tr><td>{{ q }}</td><td>{{ n }}</td></tr>{% endfor %}</tbody></table></div>
+    {% endif %}
+
+    <h4 class="section">4. Results and clicks</h4>
+    <div class="chart-grid">
+        <div class="chart-card"><h6>Clicks by result position</h6><canvas id="cRank"></canvas>
+            <p class="explain">Position bias: users mostly click the first results. Clicks far down the list suggest that the ranking put relevant products too low.</p></div>
+        <div class="chart-card"><h6>Dwell time distribution</h6><canvas id="cDwell"></canvas>
+            <p class="explain">Short dwell (&lt; 5 s) = probably a bad result ("pogo-sticking"); long dwell = the user read the product page.</p></div>
+        <div class="chart-card"><h6>Ranking methods: online comparison</h6><canvas id="cMethod"></canvas>
+            <p class="explain">CTR (%) and MRR × 100 of the queries ranked with each method selected in the advanced options. It complements the offline evaluation of Part 3.</p></div>
+        <div class="chart-card"><h6>Use of filters and sort options</h6><canvas id="cFilters"></canvas>
+            <p class="explain">How often each filter (and each non-default sort) was used. Frequent filters could become default facets.</p></div>
+    </div>
+    <div class="table-card"><h6>Most clicked documents</h6>
+        <table class="table table-sm"><thead><tr><th>pid</th><th>Title</th><th>Clicks</th><th>Avg rank</th><th>Avg dwell (s)</th><th>From queries</th></tr></thead><tbody>
+        {% for r in d.top_docs %}<tr><td><a href="/doc_details?pid={{ r.pid }}"><code>{{ r.pid }}</code></a></td><td>{{ r.title }}</td><td>{{ r.clicks }}</td><td>{{ r.avg_rank }}</td><td>{{ r.avg_dwell }}</td><td class="small">{{ r.queries }}</td></tr>
+        {% else %}<tr><td colspan="6" class="muted">No clicks yet.</td></tr>{% endfor %}</tbody></table></div>
+
+    <h4 class="section">5. Visitors (user context)</h4>
+    <div class="chart-grid three">
+        <div class="chart-card"><h6>Browsers</h6><canvas id="cBrowser"></canvas></div>
+        <div class="chart-card"><h6>Operating systems</h6><canvas id="cOS"></canvas></div>
+        <div class="chart-card"><h6>Device type</h6><canvas id="cDevice"></canvas></div>
+    </div>
+    <p class="explain">Taken from the User-Agent header of each visitor (httpagentparser). The device type decides whether the results page must be optimised for mobile.
+        Location (country / city from the IP): {% for c, n in d.countries %}{{ c }} ({{ n }}){{ ', ' if not loop.last }}{% endfor %}.</p>
+
+    <h4 class="section">6. Sessions and missions</h4>
+    <div class="table-card"><h6>Latest physical sessions (a new session starts after 30 minutes of inactivity)</h6>
+        <table class="table table-sm"><thead><tr><th>Session</th><th>Visitor</th><th>Start</th><th>Duration (min)</th><th>Requests</th><th>Queries</th><th>Clicks</th><th>Missions</th><th>Browser / OS / device</th></tr></thead><tbody>
+        {% for s in d.sessions_rows %}<tr><td><code>{{ s.session_id[-6:] }}</code></td><td>{{ s.visitor }}</td><td>{{ s.start }}</td><td>{{ s.duration_min }}</td><td>{{ s.requests }}</td><td>{{ s.queries }}</td><td>{{ s.clicks }}</td><td>{{ s.missions }}</td><td class="small">{{ s.device }}</td></tr>{% endfor %}</tbody></table></div>
+    <div class="table-card"><h6>Latest missions (logical sessions: consecutive queries that share an informative term)</h6>
+        <table class="table table-sm"><thead><tr><th>Mission</th><th>Session</th><th>Start</th><th>Queries</th><th>Sequence</th></tr></thead><tbody>
+        {% for m in d.mission_rows %}<tr><td><code>{{ m.mission_id[-6:] }}</code></td><td>{{ m.session }}</td><td>{{ m.start }}</td><td>{{ m.n }}</td><td class="small">{{ m.queries }}</td></tr>{% endfor %}</tbody></table></div>
+    {% if d.research %}
+    <div class="table-card"><h6>Research missions (same topic searched by one visitor in several sessions)</h6>
+        <table class="table table-sm"><thead><tr><th>Visitor</th><th>Term</th><th>Sessions</th></tr></thead><tbody>
+        {% for r in d.research %}<tr><td>{{ r.visitor }}</td><td><code>{{ r.term }}</code></td><td>{{ r.sessions }}</td></tr>{% endfor %}</tbody></table></div>
+    {% endif %}
+
+    <h4 class="section">7. System</h4>
+    <div class="chart-grid">
+        <div class="table-card"><h6>Requests per page and average server time</h6>
+            <table class="table table-sm"><thead><tr><th>Endpoint</th><th>Requests</th><th>Avg ms</th></tr></thead><tbody>
+            {% for r in d.endpoint_rows %}<tr><td>{{ r.endpoint }}</td><td>{{ r.requests }}</td><td>{{ r.avg_ms }}</td></tr>{% endfor %}</tbody></table>
+            <p class="small muted">Status codes: {% for s, n in d.status %}{{ s }}: {{ n }}{{ ', ' if not loop.last }}{% endfor %}</p></div>
+        <div class="table-card"><h6>AI summaries (RAG)</h6>
+            <table class="table table-sm"><thead><tr><th>Mode : outcome</th><th>Count</th></tr></thead><tbody>
+            {% for r, n in d.rag %}<tr><td>{{ r }}</td><td>{{ n }}</td></tr>{% else %}<tr><td colspan="2" class="muted">No summaries yet.</td></tr>{% endfor %}</tbody></table>
+            <p class="small muted">llm = answer accepted; invalid_pids = answer rejected because it cited products that were not retrieved; no_citation = answer rejected because it cited no product; fallback = API not available; no_results = no LLM call needed.</p></div>
+    </div>
+
+    <h4 class="section">8. Altair example (template)</h4>
+    <iframe src="/plot_number_of_views" width="100%" height="380" style="border: none;"></iframe>
+{% endblock %}
+{% block scripts %}
+<script>
+const D = {{ d|tojson }};
+const C1 = "#c8102e", C2 = "#2f6db3", PAL = ["#c8102e", "#2f6db3", "#e3a21a", "#3a9d5d", "#7b4fa0", "#5f6368", "#e86f8a", "#4fb3bf"];
+Chart.defaults.font.family = "'Helvetica Neue', Arial, sans-serif";
+Chart.defaults.plugins.legend.labels.boxWidth = 12;
+function bar(id, labels, sets, opts = {}) {
+  new Chart(document.getElementById(id), {type: opts.type || "bar",
+    data: {labels, datasets: sets.map((s, i) => ({label: s.label, data: s.data, backgroundColor: s.color || [C1, C2][i],
+      borderColor: s.color || [C1, C2][i], tension: .3, fill: false}))},
+    options: {indexAxis: opts.horizontal ? "y" : "x", responsive: true, plugins: {legend: {display: sets.length > 1}},
+      scales: {x: {ticks: {autoSkip: false, maxRotation: 60, minRotation: 0}}, y: {beginAtZero: true, ticks: {precision: 0}}}}});
+}
+function pie(id, pairs) {
+  new Chart(document.getElementById(id), {type: "doughnut",
+    data: {labels: pairs.map(p => p[0]), datasets: [{data: pairs.map(p => p[1]), backgroundColor: PAL}]},
+    options: {plugins: {legend: {position: "right"}}}});
+}
+bar("cHour", D.hours, [{label: "Queries", data: D.q_hour}, {label: "Clicks", data: D.c_hour}], {type: "line"});
+bar("cDay", D.days, [{label: "Requests", data: D.r_day, color: "#9aa0a6"}, {label: "Queries", data: D.q_day, color: C1}]);
+bar("cTopQ", D.top_queries.map(p => p[0]), [{label: "Queries", data: D.top_queries.map(p => p[1])}], {horizontal: true});
+bar("cTopW", D.top_words.map(p => p[0]), [{label: "Occurrences", data: D.top_words.map(p => p[1]), color: C2}], {horizontal: true});
+bar("cQlen", D.qlen_labels, [{label: "Queries", data: D.qlen}]);
+pie("cMode", D.modes);
+bar("cRank", D.rank_labels, [{label: "Clicks", data: D.rank_dist}]);
+bar("cDwell", D.dwell_labels, [{label: "Clicks", data: D.dwell_hist, color: C2}]);
+bar("cMethod", D.method_rows.map(r => r.method), [{label: "CTR %", data: D.method_rows.map(r => r.ctr)},
+                                                  {label: "MRR × 100", data: D.method_rows.map(r => Math.round(r.mrr * 100))}]);
+const fu = D.filter_usage.concat(D.sort_usage.filter(s => s[0] !== "relevance").map(s => ["sort: " + s[0], s[1]]));
+bar("cFilters", fu.map(p => p[0]), [{label: "Queries", data: fu.map(p => p[1]), color: C2}], {horizontal: true});
+pie("cBrowser", D.browsers); pie("cOS", D.os); pie("cDevice", D.devices);
+</script>
+{% endblock %}

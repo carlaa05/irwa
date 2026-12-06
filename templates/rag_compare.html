@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block page_title %}{{ page_title }}{% endblock %}
+{% block container_class %}wide{% endblock %}
+{% block content %}
+    <h2>RAG: baseline vs improved</h2>
+    <p class="muted">Both generators receive the products retrieved for the same query (our own ranking).
+        Left: template prompt with PID + title of the top 20. Right: our improved RAG (rich de-duplicated context, grounded prompt, no-match handling and PID validation).</p>
+    <form method="GET" action="/rag_compare" class="search-row mb-2">
+        <input class="form-control search-input" name="q" value="{{ query }}" placeholder="Query to compare">
+        <button class="btn btn-primary search-btn">Compare</button>
+    </form>
+    <div class="examples">Examples: {% for e in examples %}<a class="chip" href="/rag_compare?q={{ e|urlencode }}">{{ e }}</a>{% endfor %}</div>
+    {% if data %}
+        <p class="small muted mt-2">Retrieval: {{ data.resp.total }} products · mode <code>{{ data.resp.mode }}</code>
+            · terms {% for t in data.resp.terms %}<code>{{ t }}</code> {% endfor %}
+            {% for k, v in data.resp.constraints.items() %}<span class="badge badge-info">{{ k }}: {{ v }}</span>{% endfor %}</p>
+        <div class="compare">
+            <div class="compare-col">
+                <h5>Baseline <span class="small muted">{{ "%.0f"|format(data.base_ms) }} ms</span></h5>
+                <div class="rag-box">{{ data.baseline_html|safe }}</div>
+                <details><summary>Context sent to the LLM</summary><pre class="ctx">{{ data.base_context }}</pre></details>
+            </div>
+            <div class="compare-col">
+                <h5>Improved <span class="small muted">{{ "%.0f"|format(data.improved.latency_ms) }} ms · outcome: {{ data.improved.outcome }}</span></h5>
+                <div class="rag-box">{{ data.improved_html|safe }}</div>
+                {% if data.improved.invalid_pids %}<div class="small text-danger">Rejected PIDs: {{ data.improved.invalid_pids|join(', ') }}</div>{% endif %}
+                {% if data.improved.rejected_text %}<details open><summary>LLM answer rejected by the validation</summary><pre class="ctx">{{ data.improved.rejected_text }}</pre></details>{% endif %}
+                <details><summary>Context sent to the LLM</summary><pre class="ctx">{{ data.improved.context or '(no LLM call)' }}</pre></details>
+            </div>
+        </div>
+    {% endif %}
+{% endblock %}

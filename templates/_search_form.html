@@ -1,0 +1,58 @@
+{# Search box + advanced options, shared by the home page and the results page #}
+<form class="search-form" method="GET" action="/search" onsubmit="return this.q.value.trim().length > 0;">
+    <div class="search-row">
+        <input class="form-control search-input" name="q" type="search" placeholder="Search products, e.g. men slim jeans blue under 800"
+               aria-label="Search" value="{{ query or '' }}" {% if autofocus %}autofocus{% endif %}>
+        <button class="btn btn-primary search-btn" type="submit">Search</button>
+    </div>
+    <details class="advanced" {% if open_advanced %}open{% endif %}>
+        <summary>Advanced options (ranking, filters, sort)</summary>
+        <div class="adv-grid">
+            <label>Ranking method
+                <select name="method" class="form-control form-control-sm">
+                    {% for k, v in methods.items() %}
+                        <option value="{{ k }}" {{ 'selected' if opts.method == k }}>{{ v }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label>Sort by
+                <select name="sort" class="form-control form-control-sm">
+                    {% for k, v in sort_options.items() %}
+                        <option value="{{ k }}" {{ 'selected' if opts.sort == k }}>{{ v }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label>Category
+                <select name="sub_category" class="form-control form-control-sm">
+                    <option value="">All</option>
+                    {% for c in sub_categories %}
+                        <option value="{{ c }}" {{ 'selected' if opts.sub_category == c }}>{{ c }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label>Min price (Rs)
+                <input type="number" min="0" name="min_price" class="form-control form-control-sm"
+                       value="{{ opts.min_price|int if opts.min_price is not none else '' }}">
+            </label>
+            <label>Max price (Rs)
+                <input type="number" min="0" name="max_price" class="form-control form-control-sm"
+                       value="{{ opts.max_price|int if opts.max_price is not none else '' }}">
+            </label>
+            <label>Min rating
+                <select name="min_rating" class="form-control form-control-sm">
+                    <option value="">Any</option>
+                    {% for r in [3, 3.5, 4, 4.5] %}
+                        <option value="{{ r }}" {{ 'selected' if opts.min_rating == r }}>{{ r }}+ ★</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label class="check"><input type="checkbox" name="in_stock" value="1" {{ 'checked' if opts.in_stock }}> Only in stock</label>
+            <label>Near-duplicates
+                <select name="dedup" class="form-control form-control-sm">
+                    <option value="1" {{ 'selected' if opts.dedup }}>Group them</option>
+                    <option value="0" {{ 'selected' if not opts.dedup }}>Show all</option>
+                </select>
+            </label>
+        </div>
+    </details>
+</form>

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block page_title %}{{ page_title }}{% endblock %}
+{% block content %}
+    <h2>Quick Stats</h2>
+    <p class="muted">Documents opened from the results page, most visited first. The full analysis is in the <a href="/dashboard">dashboard</a>.</p>
+    {% if not clicks_data %}<div class="alert alert-secondary">No clicks yet: search something and open a result.</div>{% endif %}
+    <table class="table table-sm">
+        <thead><tr><th>Visits</th><th>pid</th><th>Title</th></tr></thead>
+        <tbody>
+        {% for doc in clicks_data %}
+            <tr><td><strong>{{ doc.count }}</strong></td><td><a href="/doc_details?pid={{ doc.pid }}"><code>{{ doc.pid }}</code></a></td><td>{{ doc.title }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+{% endblock %}

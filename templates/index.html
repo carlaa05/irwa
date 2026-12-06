@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block page_title %}{{ page_title }}{% endblock %}
+{% block content %}
+    <div class="hero">
+        <h1>Find fashion products</h1>
+        <p class="muted">{{ "{:,}".format(n_docs) }} products · conjunctive search ranked with our own score (BM25 + title + rating + discount) · AI summary of the results</p>
+        {% set query = '' %}{% set autofocus = True %}
+        {% include "_search_form.html" %}
+        <div class="examples">Try:
+            {% for e in examples %}<a class="chip" href="/search?q={{ e|urlencode }}">{{ e }}</a>{% endfor %}
+        </div>
+        <p class="muted small mt-3">Tip: you can write price and rating limits in the query ("under 800", "between 500 and 900", "4 stars").
+            All the words of the query must appear in the product (AND semantics).</p>
+    </div>
+{% endblock %}
